@@ -118,7 +118,6 @@ def create_retry_session():
     return session
 
 # FILE VALIDATION
-
 def allowed_file(filename):
     return Path(filename).suffix.lower() in ALLOWED_EXTENSIONS
 
