@@ -1,0 +1,384 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EarthInsight | Satellite Intelligence</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+<body>
+<div class="app-container">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <span class="brand-icon">🌍</span>
+            <div class="brand-text"><h2>EarthInsight</h2></div>
+        </div>
+        <nav class="navigation">
+            <p class="menu-label">WORKSPACE</p>
+            <a href="#dashboard" class="nav-link active"><span>▦</span><span class="nav-text">Dashboard</span></a>
+            <a href="#satellite" class="nav-link"><span>🛰</span><span class="nav-text">Satellite Data</span></a>
+            <a href="#vegetation" class="nav-link"><span>🌿</span><span class="nav-text">Vegetation Analysis</span></a>
+            <a href="#classification" class="nav-link"><span>◈</span><span class="nav-text">AI Classification</span></a>
+            <a href="#analytics" class="nav-link"><span>▥</span><span class="nav-text">Research Analytics</span></a>
+            <a href="#reports" class="nav-link"><span>▤</span><span class="nav-text">Reports & Export</span></a>
+            <a href="#history" class="nav-link">
+           <span>◷</span>
+            <span class="nav-text">Analysis History</span>
+            </a>
+        </nav>
+        <div class="sidebar-bottom">
+            <span class="status-dot"></span>
+            <span class="nav-text">System Operational</span>
+        </div>
+    </aside>
+
+    <!-- MAIN AREA -->
+    <main class="main-content" id="mainContent">
+
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div class="top-left">
+                <button class="toggle-btn" id="sidebarToggle" aria-label="Toggle sidebar">☰</button>
+                <div class="page-heading">
+                    <span>EARTHINSIGHT</span>
+                    <h1>Satellite Monitoring Dashboard</h1>
+                </div>
+            </div>
+            <div class="top-actions">
+                <div class="search-box">
+                    <input type="search" placeholder="Search...">
+                    <span>⌕</span>
+                </div>
+                <button class="top-icon" title="Settings">⚙</button>
+                <button class="top-icon" title="Applications">⠿</button>
+                <button class="top-icon" title="Profile">◉</button>
+            </div>
+        </header>
+
+        <!-- DASHBOARD -->
+        <section class="dashboard-grid" id="dashboard">
+
+            <!-- LEFT: IMAGE TIMELINE -->
+            <aside class="timeline-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h3>NDVI Image Timeline</h3>
+                        <p>Satellite analysis results</p>
+                    </div>
+                    <span class="result-count">02</span>
+                </div>
+                <div class="timeline-list">
+                    <div class="timeline-card">
+                        <img src="/outputs/ndvi_preview.png" alt="NDVI preview" id="timelineNDVI">
+                        <div class="timeline-info">
+                            <strong>NDVI Analysis</strong>
+                            <span>Satellite analysis</span>
+                        </div>
+                    </div>
+                    <div class="timeline-card">
+                        <img src="/outputs/vegetation_preview.png" alt="Vegetation detection preview" id="timelineVegetation">
+                        <div class="timeline-info">
+                            <strong>Vegetation Detection</strong>
+                            <span>Vegetation classification</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- CENTER: SATELLITE MAP -->
+            <section class="map-panel" id="vegetation">
+                <div class="map-toolbar">
+                    <div>
+                        <h2 id="mapTitle">Satellite Vegetation Map</h2>
+                        <p id="mapSubtitle">Sentinel-2 | Level-2A</p>
+                    </div>
+                    <div class="map-controls">
+                        <button title="Zoom in">＋</button>
+                        <button title="Zoom out">－</button>
+                        <button title="Reset map">⟳</button>
+                    </div>
+                </div>
+                <div class="map-container">
+                    <img src="/outputs/vegetation_preview.png" alt="Satellite vegetation detection map" class="main-map">
+                    <div class="map-location">
+                        <span class="status-dot"></span>
+                        <span id="mapLocation">Sample: Wuhan, China</span>
+                    </div>
+                    <div class="map-legend">
+                        <span><i class="legend-green"></i>Vegetation</span>
+                        <span><i class="legend-orange"></i>Non-vegetation</span>
+                        <span><i class="legend-grey"></i>NoData</span>
+                    </div>
+                </div>
+                <div class="map-footer">
+                    <span>CRS: <strong id="mapCRS">EPSG:32650</strong></span>
+                    <span>NDVI Threshold: <strong>0.30</strong></span>
+                    <span>Resolution: <strong id="mapResolution">~55 m</strong></span>
+                </div>
+            </section>
+
+            <!-- RIGHT: ANALYSIS OVERVIEW -->
+            <aside class="analytics-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Analysis Overview</h3>
+                        <p>Current project results</p>
+                    </div>
+                    <span class="live-label">● LIVE DATA</span>
+                </div>
+
+                <div class="analytics-section">
+                    <h4>Vegetation Statistics</h4>
+                    <div class="metric-card">
+                        <span>Vegetation Coverage</span>
+                        <strong id="vegetationCoverage">--</strong>
+                    </div>
+                    <div class="metric-card">
+                        <span>Valid Pixels</span>
+                        <strong id="validPixels">--</strong>
+                    </div>
+                    <div class="metric-card">
+                        <span>Vegetation Pixels</span>
+                        <strong id="vegetationPixels">--</strong>
+                    </div>
+                    <div class="metric-card">
+                        <span>NDVI Threshold</span>
+                        <strong>0.30</strong>
+                    </div>
+                </div>
+
+                <div class="analytics-section">
+                    <h4>Satellite Information</h4>
+                    <div class="info-row">
+                        <span>Mission</span>
+                        <strong id="satelliteMission">Sentinel-2</strong>
+                    </div>
+                    <div class="info-row">
+                        <span>Product</span>
+                        <strong id="satelliteProduct">Level-2A</strong>
+                    </div>
+                    <div class="info-row">
+                        <span>Study Area</span>
+                        <strong id="studyArea">Sample: Wuhan, China</strong>
+                    </div>
+                    <div class="info-row">
+                        <span>Coordinate System</span>
+                        <strong id="coordinateSystem">EPSG:32650</strong>
+                    </div>
+                </div>
+
+                <div class="analytics-section">
+                    <h4>AI Model Performance</h4>
+                    <div class="metric-card">
+                        <span>EuroSAT Accuracy</span>
+                        <strong>84.09%</strong>
+                    </div>
+                    <p class="small-note">Random Forest classification on EuroSAT RGB test data. This is the model's existing test accuracy, not the accuracy of the uploaded image.</p>
+                </div>
+            </aside>
+        </section>
+
+        <!-- SATELLITE DATA -->
+        <section class="content-panel upload-page" id="satellite">
+
+            <!-- LIVE SATELLITE SEARCH -->
+            <div class="panel-heading">
+                <div>
+                    <h3>Live Satellite Data Search</h3>
+                    <p>Search real Sentinel-2 imagery from Copernicus Data Space</p>
+                </div>
+                <span class="live-label">LIVE SEARCH</span>
+            </div>
+
+            <div class="upload-description">
+                <h2>Explore Satellite Imagery</h2>
+                <p>Find available Sentinel-2 Level-2A scenes using location, acquisition dates and cloud coverage.</p>
+            </div>
+
+            <form id="satelliteSearchForm">
+                <div class="search-form-grid">
+                    <div class="form-group">
+                        <label for="searchLocation">Study Location</label>
+                        <input type="text" id="searchLocation" name="location" placeholder="Example: Wuhan, China" value="Wuhan, China" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="startDate">Start Date</label>
+                        <input type="date" id="startDate" name="start_date" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="endDate">End Date</label>
+                        <input type="date" id="endDate" name="end_date" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cloudCover">Maximum Cloud Cover (%)</label>
+                        <select id="cloudCover" name="cloud_cover">
+                            <option value="10">10% - Very Clear</option>
+                            <option value="20" selected>20% - Clear</option>
+                            <option value="30">30% - Moderate</option>
+                            <option value="50">50% - Partly Cloudy</option>
+                            <option value="80">80% - High Cloud</option>
+                            <option value="100">100% - All Scenes</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" id="satelliteSearchButton">Search Satellite Data</button>
+            </form>
+
+            <div id="satelliteSearchStatus" role="status"></div>
+
+            <div id="satelliteSearchResults">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Search Results</h3>
+                        <p>Matching satellite scenes will appear here.</p>
+                    </div>
+                    <span class="result-count" id="satelliteResultCount">00</span>
+                </div>
+                <div id="satelliteResultsList"></div>
+            </div>
+
+            <!-- SATELLITE DATA UPLOAD -->
+            <div class="panel-heading">
+                <div>
+                    <h3>Satellite Data Upload</h3>
+                    <p>Import your own satellite imagery</p>
+                </div>
+                <span class="live-label">DATA INPUT</span>
+            </div>
+
+            <div class="upload-description">
+                <h2>Upload Satellite Imagery</h2>
+                <p>Upload Sentinel-2 GeoTIFF bands from your computer for remote sensing analysis.</p>
+            </div>
+
+            <form id="uploadForm" enctype="multipart/form-data">
+                <label for="satelliteFiles" class="upload-zone">
+                    <span class="upload-icon">☁</span>
+                    <strong>Drag and drop satellite files here</strong>
+                    <span>or click to browse files</span>
+                    <small>Supported formats: TIFF and GeoTIFF</small>
+                </label>
+                <input type="file" id="satelliteFiles" name="files" accept=".tif,.tiff" multiple hidden>
+                <div class="selected-files" id="selectedFiles">No files selected</div>
+                <div class="band-information">
+                    <h4>Required Spectral Bands</h4>
+                    <div class="info-row"><span>B04 – Red</span><strong>Required for NDVI</strong></div>
+                    <div class="info-row"><span>B08 – Near Infrared</span><strong>Required for NDVI</strong></div>
+                    <div class="info-row"><span>B03 – Green</span><strong>Optional</strong></div>
+                </div>
+                <button type="submit" id="uploadButton">Upload Satellite Data</button>
+            </form>
+
+            <div id="uploadStatus" role="status"></div>
+            <div id="uploadResults"></div>
+        </section>
+
+        <!-- AI CLASSIFICATION -->
+        <section class="content-panel" id="classification">
+            <div class="panel-heading">
+                <div>
+                    <h3>AI Classification</h3>
+                    <p>Machine learning based satellite image classification</p>
+                </div>
+            </div>
+            <p>EuroSAT Random Forest classification results.</p>
+        </section>
+
+        <!-- RESEARCH ANALYTICS -->
+        <section class="content-panel research-page" id="analytics">
+            <div class="panel-heading">
+                <div>
+                    <h3>Research Analytics</h3>
+                    <p>Satellite spectral analysis and vegetation assessment</p>
+                </div>
+                <span class="live-label">RESEARCH DATA</span>
+            </div>
+
+            <div class="research-metrics">
+                <div class="metric-card">
+                    <span>Mean NDVI</span>
+                    <strong id="meanNDVI">--</strong>
+                </div>
+                <div class="metric-card">
+                    <span>Mean SAVI</span>
+                    <strong id="meanSAVI">--</strong>
+                </div>
+                <div class="metric-card">
+                    <span>Vegetation Coverage</span>
+                    <strong id="researchCoverage">--</strong>
+                </div>
+                <div class="metric-card">
+                    <span>Valid Pixels</span>
+                    <strong id="researchValidPixels">--</strong>
+                </div>
+            </div>
+
+            <div class="analytics-section">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Spectral Index Distribution</h3>
+                        <p>NDVI and SAVI pixel frequency</p>
+                    </div>
+                </div>
+                <div class="research-chart">
+                    <img src="/outputs/research_histogram.png" alt="NDVI and SAVI distribution histogram" onerror="this.style.display='none'; document.getElementById('histogramMessage').style.display='block';">
+                    <p id="histogramMessage" style="display:none;">Histogram will appear after research analysis is generated.</p>
+                </div>
+            </div>
+
+            <div class="analytics-section">
+                <div class="panel-heading">
+                    <div>
+                        <h3>Spatial Analysis</h3>
+                        <p>Geographical vegetation distribution</p>
+                    </div>
+                </div>
+                <div class="research-map-grid">
+                    <div class="research-map-card">
+                        <h4>NDVI Map</h4>
+                        <img src="/outputs/ndvi_preview.png" alt="Satellite NDVI map" id="researchNDVIMap">
+                    </div>
+                    <div class="research-map-card">
+                        <h4>Vegetation Classification</h4>
+                        <img src="/outputs/vegetation_preview.png" alt="Satellite vegetation classification map" id="researchVegetationMap">
+                    </div>
+                </div>
+            </div>
+        </section>
+   <!-- ANALYSIS HISTORY -->
+<section class="content-panel" id="history">
+
+    <div class="panel-heading">
+        <div>
+            <h3>Analysis History</h3>
+            <p>Previously processed satellite analysis records</p>
+        </div>
+        <span class="live-label">SAVED RECORDS</span>
+    </div>
+
+    <div id="historyList">
+        <p>Loading analysis history...</p>
+    </div>
+
+</section>
+        <!-- REPORTS -->
+        <section class="content-panel" id="reports">
+            <div class="panel-heading">
+                <div>
+                    <h3>Reports & Export</h3>
+                    <p>Generated satellite analysis reports and outputs</p>
+                </div>
+            </div>
+            <p>Generated maps and research reports.</p>
+        </section>
+    </main>
+</div>
+</body>
+</html>
