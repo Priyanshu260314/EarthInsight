@@ -1,4 +1,4 @@
-<img width="1853" height="657" alt="Screenshot 2026-11-29 142855" src="https://github.com/user-attachments/assets/78d2228f-cf1a-4102-8918-2486c6d7e265" /># EarthInsight
+# EarthInsight
 ### Satellite Image Analysis & Vegetation Monitoring System
 
 EarthInsight is a remote sensing research project developed to analyze Sentinel-2 satellite imagery, calculate vegetation indices, detect vegetation, and perform land-cover classification using machine learning.
@@ -69,8 +69,6 @@ SAVI = \frac{(NIR-Red)(1+L)}{NIR+Red+L}
 ### Analysis History
 <img width="1920" height="888" alt="Screenshot 2026-11-29 154355" src="https://github.com/user-attachments/assets/a1b896f6-0be5-4da6-9cf6-55589cb99107" />
 
-### Research Analytics
-<img width="1853" height="657" alt="Screenshot 2026-11-29 142855" src="https://github.com/user-attachments/assets/f6037dd7-1b0f-41fd-ac5f-747f4d0c5651" />
 
 ## Installation and Setup
 
