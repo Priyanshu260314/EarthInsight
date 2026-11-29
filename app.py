@@ -15,6 +15,11 @@ import os
 import matplotlib.pyplot as plt
 import sqlite3
 import json
+import csv
+import io
+import joblib
+from PIL import Image
+from matplotlib.backends.backend_pdf import PdfPages
 
 try:
     from geopy.geocoders import Nominatim
@@ -63,6 +68,9 @@ VEGETATION_FILE = OUTPUT_DIR / "uploaded_vegetation_mask.tiff"
 NDVI_PREVIEW = OUTPUT_DIR / "uploaded_ndvi_preview.png"
 SAVI_PREVIEW = OUTPUT_DIR / "uploaded_savi_preview.png"
 VEGETATION_PREVIEW = OUTPUT_DIR / "uploaded_vegetation_preview.png"
+MODEL_FILE = BASE_DIR / "models" / "random_forest.joblib"
+CLASSIFICATION_UPLOAD_DIR = UPLOAD_DIR / "classification"
+CLASSIFICATION_UPLOAD_DIR.mkdir(exist_ok=True)
 
 LATEST_ANALYSIS = None
 
@@ -1811,6 +1819,198 @@ def delete_analysis_history(history_id):
         "message": "History record deleted."
     })
 
+
+
+# ==================================================
+# AI CLASSIFICATION, SPECTRAL INDEX AND EXPORT APIs
+# ==================================================
+
+def extract_eurosat_features_from_array(rgb):
+    """Build the same 162-feature vector used by machine_learning.py."""
+    image = Image.fromarray(rgb.astype(np.uint8), mode="RGB")
+    image = image.resize((64, 64))
+    img = np.asarray(image, dtype=np.float32) / 255.0
+    features = []
+
+    for channel in range(3):
+        histogram, _ = np.histogram(
+            img[:, :, channel], bins=32, range=(0, 1), density=True
+        )
+        features.extend(histogram)
+
+    for channel in range(3):
+        channel_data = img[:, :, channel]
+        features.extend([
+            np.mean(channel_data), np.std(channel_data),
+            np.min(channel_data), np.max(channel_data),
+            np.median(channel_data)
+        ])
+
+    gray = (
+        0.299 * img[:, :, 0]
+        + 0.587 * img[:, :, 1]
+        + 0.114 * img[:, :, 2]
+    )
+    gray_hist, _ = np.histogram(
+        gray, bins=32, range=(0, 1), density=True
+    )
+    features.extend(gray_hist)
+
+    gradient_y, gradient_x = np.gradient(gray)
+    magnitude = np.sqrt(gradient_x ** 2 + gradient_y ** 2)
+    orientation = np.arctan2(gradient_y, gradient_x)
+    orientation_hist, _ = np.histogram(
+        orientation, bins=16, range=(-np.pi, np.pi), weights=magnitude
+    )
+    orientation_hist = orientation_hist / (orientation_hist.sum() + 1e-8)
+    features.extend(orientation_hist)
+    features.extend([
+        np.mean(magnitude), np.std(magnitude), np.max(magnitude)
+    ])
+    vector = np.asarray(features, dtype=np.float32)
+    if vector.size != 162:
+        raise ValueError(f"Expected 162 model features, generated {vector.size}.")
+    return vector.reshape(1, -1)
+
+
+@app.route("/api/classify", methods=["POST"])
+def classify_satellite_scene():
+    """Classify one RGB GeoTIFF scene using the trained EuroSAT RF model."""
+    uploaded = request.files.get("image")
+    if not uploaded or not uploaded.filename:
+        return jsonify({"success": False, "error": "Choose an RGB GeoTIFF first."}), 400
+    if Path(uploaded.filename).suffix.lower() not in {".tif", ".tiff"}:
+        return jsonify({"success": False, "error": "Upload an RGB GeoTIFF (.tif or .tiff)."}), 400
+    if not MODEL_FILE.exists():
+        return jsonify({"success": False, "error": "Trained model not found. Train it first using src/machine_learning.py."}), 400
+
+    saved_path = CLASSIFICATION_UPLOAD_DIR / f"{uuid.uuid4().hex}_{secure_filename(uploaded.filename)}"
+    uploaded.save(saved_path)
+    try:
+        with rasterio.open(saved_path) as src:
+            if src.count < 3:
+                raise ValueError("RGB classification requires at least 3 bands (Red, Green, Blue).")
+            rgb = np.stack([src.read(1), src.read(2), src.read(3)], axis=-1)
+            if np.issubdtype(rgb.dtype, np.integer):
+                rgb = np.clip(rgb.astype(np.float32) / 10000.0 * 255.0, 0, 255)
+            else:
+                finite = rgb[np.isfinite(rgb)]
+                if finite.size and finite.max() <= 1.5:
+                    rgb = rgb * 255.0
+                else:
+                    low, high = np.nanpercentile(rgb, [2, 98])
+                    rgb = (rgb - low) / max(high - low, 1e-8) * 255.0
+            rgb = np.nan_to_num(rgb, nan=0.0, posinf=255.0, neginf=0.0)
+            rgb = np.clip(rgb, 0, 255).astype(np.uint8)
+
+        package = joblib.load(MODEL_FILE)
+        model = package.get("model") if isinstance(package, dict) else package
+        if model is None:
+            raise ValueError("The saved model package does not contain a model.")
+        features = extract_eurosat_features_from_array(rgb)
+        predicted = str(model.predict(features)[0])
+        probabilities = {}
+        if hasattr(model, "predict_proba"):
+            probabilities = {
+                str(name): round(float(probability) * 100, 2)
+                for name, probability in zip(model.classes_, model.predict_proba(features)[0])
+            }
+        confidence = probabilities.get(predicted)
+        return jsonify({
+            "success": True,
+            "classification_type": "scene_level_rgb",
+            "predicted_class": predicted,
+            "confidence": confidence,
+            "probabilities": probabilities,
+            "model": "Random Forest",
+            "dataset": "EuroSAT RGB",
+            "model_test_accuracy": 84.09,
+            "feature_count": int(features.shape[1]),
+            "message": "Scene-level prediction from an RGB image. Model test accuracy is a separate EuroSAT benchmark, not this scene's verified accuracy."
+        })
+    except Exception as error:
+        app.logger.exception("AI classification failed")
+        return jsonify({"success": False, "error": str(error)}), 400
+    finally:
+        saved_path.unlink(missing_ok=True)
+
+
+@app.route("/api/spectral-index/<index_name>")
+def spectral_index(index_name):
+    index_name = index_name.lower()
+    index_files = {
+        "ndvi": (NDVI_FILE, NDVI_PREVIEW, "Normalized Difference Vegetation Index"),
+        "savi": (SAVI_FILE, SAVI_PREVIEW, "Soil Adjusted Vegetation Index")
+    }
+    if index_name not in index_files:
+        return jsonify({"success": False, "error": "Available indices for the current B04/B08 workflow are NDVI and SAVI. Other indices require additional spectral bands."}), 400
+    raster_path, preview_path, label = index_files[index_name]
+    if not raster_path.exists():
+        return jsonify({"success": False, "error": "Run satellite analysis first; the selected index is not available yet."}), 404
+    return jsonify({
+        "success": True,
+        "index": index_name.upper(),
+        "label": label,
+        "statistics": get_raster_statistics(raster_path),
+        "preview": f"/outputs/{preview_path.name}"
+    })
+
+
+@app.route("/api/export/csv")
+def export_research_csv():
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Metric", "Value"])
+    writer.writerow(["Generated At", datetime.now().isoformat(timespec="seconds")])
+    writer.writerow(["Study Area", (LATEST_ANALYSIS or {}).get("location", {}).get("name", "Not available")])
+    for label, path in [("NDVI", NDVI_FILE), ("SAVI", SAVI_FILE)]:
+        stats = get_raster_statistics(path) or {}
+        for key in ["mean", "min", "max", "std", "valid_pixels"]:
+            writer.writerow([f"{label} {key}", stats.get(key, "")])
+    vegetation = get_vegetation_statistics(VEGETATION_FILE) or {}
+    for key, value in vegetation.items():
+        writer.writerow([f"Vegetation {key}", value])
+    response = app.response_class(output.getvalue(), mimetype="text/csv")
+    response.headers["Content-Disposition"] = "attachment; filename=earthinsight_research_report.csv"
+    return response
+
+
+@app.route("/api/report/pdf")
+def export_research_pdf():
+    pdf_path = OUTPUT_DIR / "earthinsight_research_report.pdf"
+    ndvi_stats = get_raster_statistics(NDVI_FILE) or {}
+    savi_stats = get_raster_statistics(SAVI_FILE) or {}
+    vegetation_stats = get_vegetation_statistics(VEGETATION_FILE) or {}
+    metadata = (LATEST_ANALYSIS or {}).get("metadata", {})
+    location = metadata.get("location", {}).get("name", "Not available")
+
+    try:
+        with PdfPages(pdf_path) as pdf:
+            fig = plt.figure(figsize=(8.27, 11.69))
+            fig.suptitle("EarthInsight - Satellite Research Report", fontsize=18, fontweight="bold", y=0.96)
+            lines = [
+                f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+                f"Study area: {location}",
+                f"Satellite: {metadata.get('mission', 'Sentinel-2 / uploaded data')}",
+                f"CRS: {metadata.get('crs', 'Not available')}",
+                "", "SPECTRAL INDEX STATISTICS",
+            ]
+            for label, stats in [("NDVI", ndvi_stats), ("SAVI", savi_stats)]:
+                lines.append(label)
+                for key in ["mean", "min", "max", "std", "valid_pixels"]:
+                    lines.append(f"  {key.replace('_', ' ').title()}: {stats.get(key, 'Not available')}")
+            lines += ["", "VEGETATION STATISTICS"]
+            for key, value in vegetation_stats.items():
+                lines.append(f"  {key.replace('_', ' ').title()}: {value}")
+            lines += ["", "Method note: NDVI and SAVI were calculated from the available Red (B04) and NIR (B08) bands.", "This report does not infer unavailable spectral indices or per-scene AI accuracy."]
+            fig.text(0.10, 0.88, "\n".join(lines), va="top", fontsize=10, linespacing=1.6)
+            plt.axis("off")
+            pdf.savefig(fig, bbox_inches="tight")
+            plt.close(fig)
+        return send_from_directory(OUTPUT_DIR, pdf_path.name, as_attachment=True)
+    except Exception as error:
+        app.logger.exception("PDF report generation failed")
+        return jsonify({"success": False, "error": str(error)}), 500
 
 # SERVE OUTPUT FILES
 
