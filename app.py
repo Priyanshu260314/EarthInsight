@@ -351,6 +351,7 @@ def search_sentinel2(location, start_date, end_date, cloud_cover):
         "results": results
     }
 
+
 # COPERNICUS AUTHENTICATION
 
 def get_cdse_token():
@@ -388,7 +389,7 @@ def get_cdse_token():
 
     if not token:
         raise ValueError(
-            "Copernicus response did not contain an access token"
+            "Copernicus response did not contain an access token."
         )
 
     return token
@@ -900,7 +901,6 @@ def download_cdse_band(
 # DOWNLOAD BOTH SENTINEL-2 BANDS
 
 
-# DOWNLOAD BOTH SENTINEL-2 BANDS
 
 def download_sentinel2_bands(scene_id):
     app.logger.info(
