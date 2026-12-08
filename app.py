@@ -22,9 +22,10 @@ from PIL import Image
 from matplotlib.backends.backend_pdf import PdfPages
 
 try:
-    from geopy.geocoders import Nominatim
+    from geopy.geocoders import Nominatim, Photon
 except ImportError:
     Nominatim = None
+    Photon = None
 
 # APPLICATION CONFIGURATION
 
@@ -212,13 +213,11 @@ def get_location(latitude, longitude):
 
     return location
 
-
-
 def geocode_search_location(place):
-    if Nominatim is None:
+    if Photon is None:
         raise ValueError("Install geopy: pip install geopy")
 
-    geolocator = Nominatim(
+    geolocator = Photon(
         user_agent="EarthInsight_Satellite_Search",
         timeout=15
     )
@@ -232,7 +231,7 @@ def geocode_search_location(place):
 
     except Exception as error:
         app.logger.warning(
-            "Geocoding service unavailable: %s", error
+            "Photon geocoding error: %s", error
         )
         raise ValueError(
             "Location search is temporarily unavailable. Please try again later."
@@ -248,7 +247,6 @@ def geocode_search_location(place):
         "latitude": float(result.latitude),
         "longitude": float(result.longitude)
     }
-
 # SENTINEL-2 STAC SEARCH
 
 def search_sentinel2(location, start_date, end_date, cloud_cover):
