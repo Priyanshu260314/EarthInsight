@@ -1162,41 +1162,126 @@ def process_satellite_image(
 # RASTER STATISTICS
 # #
 
+
 def get_raster_statistics(path):
     if not path.exists():
         return None
 
-    with rasterio.open(path) as src:
-        values = src.read(1, masked=True).compressed()
-        values = values[np.isfinite(values)]
+    count = 0
+    mean = 0.0
+    m2 = 0.0
+    minimum = float("inf")
+    maximum = float("-inf")
 
-        if values.size == 0:
+    try:
+        with rasterio.open(path) as src:
+
+            # Process small raster blocks instead of loading
+            # the complete satellite image into RAM.
+            for _, window in src.block_windows(1):
+
+                block = src.read(
+                    1,
+                    window=window,
+                    masked=True
+                )
+
+                values = block.compressed()
+                values = values[np.isfinite(values)]
+
+                if values.size == 0:
+                    continue
+
+                block_count = int(values.size)
+                block_mean = float(np.mean(values))
+                block_m2 = float(
+                    np.sum((values - block_mean) ** 2)
+                )
+
+                block_min = float(np.min(values))
+                block_max = float(np.max(values))
+
+                if count == 0:
+                    count = block_count
+                    mean = block_mean
+                    m2 = block_m2
+                    minimum = block_min
+                    maximum = block_max
+                    continue
+
+                combined_count = count + block_count
+                delta = block_mean - mean
+
+                m2 += (
+                    block_m2
+                    + delta * delta
+                    * count * block_count
+                    / combined_count
+                )
+
+                mean += delta * block_count / combined_count
+
+                count = combined_count
+
+                minimum = min(minimum, block_min)
+                maximum = max(maximum, block_max)
+
+        if count == 0:
             return None
 
+        std = np.sqrt(max(m2 / count, 0.0))
+
         return {
-            "mean": round(float(np.mean(values)), 4),
-            "min": round(float(np.min(values)), 4),
-            "max": round(float(np.max(values)), 4),
-            "std": round(float(np.std(values)), 4),
-            "valid_pixels": int(values.size)
+            "mean": round(float(mean), 4),
+            "min": round(float(minimum), 4),
+            "max": round(float(maximum), 4),
+            "std": round(float(std), 4),
+            "valid_pixels": int(count)
         }
+
+    except Exception:
+        app.logger.exception(
+            "Raster statistics calculation failed: %s",
+            path
+        )
+        raise
 
 
 # #
 # VEGETATION STATISTICS
-# #
 
 def get_vegetation_statistics(path):
     if not path.exists():
         return None
 
-    with rasterio.open(path) as src:
-        values = src.read(1, masked=True).compressed()
+    vegetation_pixels = 0
+    non_vegetation_pixels = 0
 
-        vegetation_pixels = int(np.count_nonzero(values == 1))
-        non_vegetation_pixels = int(np.count_nonzero(values == 0))
+    try:
+        with rasterio.open(path) as src:
 
-        valid_pixels = vegetation_pixels + non_vegetation_pixels
+            # Count pixels block by block to reduce RAM usage.
+            for _, window in src.block_windows(1):
+
+                block = src.read(
+                    1,
+                    window=window,
+                    masked=True
+                )
+
+                values = block.compressed()
+
+                vegetation_pixels += int(
+                    np.count_nonzero(values == 1)
+                )
+
+                non_vegetation_pixels += int(
+                    np.count_nonzero(values == 0)
+                )
+
+        valid_pixels = (
+            vegetation_pixels + non_vegetation_pixels
+        )
 
         if valid_pixels == 0:
             return None
@@ -1211,6 +1296,12 @@ def get_vegetation_statistics(path):
             )
         }
 
+    except Exception:
+        app.logger.exception(
+            "Vegetation statistics calculation failed: %s",
+            path
+        )
+        raise
 
 # #
 # SAVE HISTORY
