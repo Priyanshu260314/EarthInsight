@@ -118,6 +118,7 @@ def create_retry_session():
     return session
 
 # FILE VALIDATION
+
 def allowed_file(filename):
     return Path(filename).suffix.lower() in ALLOWED_EXTENSIONS
 
@@ -341,7 +342,14 @@ def get_cdse_token():
         timeout=30
     )
 
-    response.raise_for_status()
+    if not response.ok:
+        app.logger.error(
+        "Copernicus token error: %s",
+        response.text
+    )
+    raise ValueError(
+        f"Copernicus authentication failed: {response.text}"
+    )
 
     token = response.json().get("access_token")
 
