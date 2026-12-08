@@ -376,18 +376,19 @@ def get_cdse_token():
 
     if not response.ok:
         app.logger.error(
-        "Copernicus token error: %s",
-        response.text
-    )
-    raise ValueError(
-        f"Copernicus authentication failed: {response.text}"
-    )
+            "Copernicus authentication failed: HTTP %s",
+            response.status_code
+        )
+        raise ValueError(
+            f"Copernicus authentication failed: HTTP {response.status_code}"
+        )
 
-    token = response.json().get("access_token")
+    data = response.json()
+    token = data.get("access_token")
 
     if not token:
         raise ValueError(
-            "Copernicus authentication token was not returned."
+            "Copernicus response did not contain an access token"
         )
 
     return token
