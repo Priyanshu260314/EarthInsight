@@ -212,41 +212,64 @@ def get_location(latitude, longitude):
         )
 
     return location
-
 def geocode_search_location(place):
-    if Photon is None:
-        raise ValueError("Install geopy: pip install geopy")
+    errors = []
 
-    geolocator = Photon(
-        user_agent="EarthInsight_Satellite_Search",
-        timeout=15
+    # Try Photon first
+    if Photon is not None:
+        try:
+            geolocator = Photon(
+                user_agent="EarthInsight_Satellite_Search",
+                timeout=10
+            )
+
+            result = geolocator.geocode(
+                place,
+                exactly_one=True
+            )
+
+            if result:
+                return {
+                    "name": result.address,
+                    "latitude": float(result.latitude),
+                    "longitude": float(result.longitude)
+                }
+
+        except Exception as error:
+            errors.append(f"Photon: {error}")
+            app.logger.warning(
+                "Photon failed: %s", error
+            )
+
+    # Fallback to Nominatim
+    if Nominatim is not None:
+        try:
+            geolocator = Nominatim(
+                user_agent="EarthInsight_Satellite_Search",
+                timeout=15
+            )
+
+            result = geolocator.geocode(
+                place,
+                exactly_one=True
+            )
+
+            if result:
+                return {
+                    "name": result.address,
+                    "latitude": float(result.latitude),
+                    "longitude": float(result.longitude)
+                }
+
+        except Exception as error:
+            errors.append(f"Nominatim: {error}")
+            app.logger.warning(
+                "Nominatim failed: %s", error
+            )
+
+    raise ValueError(
+        "Location search unavailable. Please try again later."
     )
-
-    try:
-        result = geolocator.geocode(
-            place,
-            exactly_one=True,
-            timeout=15
-        )
-
-    except Exception as error:
-        app.logger.warning(
-            "Photon geocoding error: %s", error
-        )
-        raise ValueError(
-            "Location search is temporarily unavailable. Please try again later."
-        )
-
-    if not result:
-        raise ValueError(
-            "Location not found. Try a city or region name."
-        )
-
-    return {
-        "name": result.address,
-        "latitude": float(result.latitude),
-        "longitude": float(result.longitude)
-    }
 # SENTINEL-2 STAC SEARCH
 
 def search_sentinel2(location, start_date, end_date, cloud_cover):
