@@ -213,19 +213,30 @@ def get_location(latitude, longitude):
     return location
 
 
+
 def geocode_search_location(place):
     if Nominatim is None:
         raise ValueError("Install geopy: pip install geopy")
 
     geolocator = Nominatim(
-        user_agent="EarthInsight_Satellite_Search"
+        user_agent="EarthInsight_Satellite_Search",
+        timeout=15
     )
 
-    result = geolocator.geocode(
-        place,
-        exactly_one=True,
-        timeout=10
-    )
+    try:
+        result = geolocator.geocode(
+            place,
+            exactly_one=True,
+            timeout=15
+        )
+
+    except Exception as error:
+        app.logger.warning(
+            "Geocoding service unavailable: %s", error
+        )
+        raise ValueError(
+            "Location search is temporarily unavailable. Please try again later."
+        )
 
     if not result:
         raise ValueError(
